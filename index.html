@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 像素番茄钟</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --bg: #f0e8d8;
+  --red: #e04030;
+  --red-dark: #b02820;
+  --green: #50a040;
+  --green-dark: #387830;
+  --text: #4a3020;
+  --gold: #e8b830;
+  --panel: #fdf5e6;
+}
+
+body {
+  font-family: 'VT323', 'Courier New', monospace;
+  font-size: 42px;
+  background: linear-gradient(180deg, #f0c8b0 0%, #e8b898 30%, #f0e8d8 60%, #e8d8c0 100%);
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 30px;
+  color: var(--text);
+  image-rendering: pixelated;
+}
+
+.app {
+  width: 100%; max-width: 500px;
+  background: var(--panel);
+  padding: 32px 28px;
+  box-shadow:
+    0 0 0 4px #c8b080,
+    0 0 0 8px #8a7050,
+    0 0 0 12px #4a3020;
+}
+
+/* ---- Header ---- */
+h1 {
+  font-family: 'Press Start 2P', cursive;
+  font-size: 27px;
+  text-align: center;
+  color: #4a3020;
+  margin-bottom: 24px;
+}
+
+/* ---- Timer Display ---- */
+.timer-ring {
+  position: relative;
+  width: 240px; height: 240px;
+  margin: 0 auto 24px;
+}
+.timer-ring svg { transform: rotate(-90deg); width: 240px; height: 240px; }
+.ring-bg { fill: none; stroke: #e0d0b8; stroke-width: 10; }
+.ring-fg { fill: none; stroke: var(--red); stroke-width: 10; stroke-linecap: butt; transition: stroke-dashoffset 0.3s; }
+.ring-fg.break { stroke: var(--green); }
+
+.time-display {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.time-num {
+  font-family: 'Press Start 2P', cursive;
+  font-size: 56px;
+  color: var(--text);
+  letter-spacing: 3px;
+}
+.time-label {
+  font-family: 'Press Start 2P', cursive;
+  font-size: 14px;
+  color: var(--text);
+  margin-top: 6px;
+}
+
+/* ---- Session Counter ---- */
+.session-bar {
+  display: flex; gap: 6px; justify-content: center;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.dot {
+  width: 16px; height: 16px;
+  background: #e0d0b8;
+  box-shadow: inset 1px 1px 0 rgba(255,255,255,0.4), inset -1px -1px 0 rgba(0,0,0,0.1);
+}
+.dot.done { background: var(--red); }
+
+/* ---- Mode Toggle ---- */
+.mode-row {
+  display: flex; gap: 6px; margin-bottom: 20px;
+}
+.mode-btn {
+  flex: 1; padding: 12px 8px;
+  font-family: 'Press Start 2P', cursive; font-size: 14px;
+  background: linear-gradient(180deg, #e0d0b8, #c8b898);
+  color: #4a3020; border: none; cursor: pointer; text-align: center;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.3), 0 4px 0 #8a7050;
+  transition: all 0.1s;
+}
+.mode-btn.on {
+  background: linear-gradient(180deg, #f0d8b0, #d8c098);
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.3), 0 2px 0 #8a7050;
+}
+.mode-btn.work.on { background: var(--red); color: #fff; box-shadow: inset 0 2px 0 rgba(255,255,255,0.2), 0 2px 0 #6a1810; }
+.mode-btn.brk.on { background: var(--green); color: #fff; box-shadow: inset 0 2px 0 rgba(255,255,255,0.2), 0 2px 0 #285020; }
+
+/* ---- Controls ---- */
+.ctrl-row {
+  display: flex; gap: 10px; justify-content: center;
+  margin-bottom: 20px;
+}
+.btn {
+  font-family: 'Press Start 2P', cursive; font-size: 16px;
+  padding: 16px 28px; border: none; cursor: pointer;
+  box-shadow: inset 2px 2px 0 rgba(255,255,255,0.3), inset -2px -2px 0 rgba(0,0,0,0.2), 0 5px 0 rgba(0,0,0,0.25);
+  transition: transform 0.06s;
+  text-shadow: 2px 2px 0 rgba(0,0,0,0.15);
+}
+.btn:active { transform: translateY(3px); box-shadow: inset 2px 2px 0 rgba(255,255,255,0.3), inset -2px -2px 0 rgba(0,0,0,0.2), 0 2px 0 rgba(0,0,0,0.25); }
+.btn-go { background: var(--red); color: #fff; }
+.btn-go.paused { background: var(--green); }
+.btn-reset { background: #a09080; color: #fff; }
+
+/* ---- Settings ---- */
+.settings {
+  display: flex; gap: 20px; justify-content: center;
+  align-items: center; flex-wrap: wrap;
+  font-family: 'Press Start 2P', cursive; font-size: 12px;
+  color: #8a7060;
+}
+.time-set { display: flex; align-items: center; gap: 8px; }
+.scroll-picker { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.scroll-arrow {
+  font-size: 12px; cursor: pointer; color: #b0a090;
+  user-select: none; padding: 3px 10px;
+}
+.scroll-arrow:hover { color: var(--text); }
+.scroll-val {
+  font-family: 'Press Start 2P', cursive; font-size: 22px;
+  color: var(--text); min-width: 50px; text-align: center;
+  padding: 5px 0; background: #f8f0e0;
+  box-shadow: inset 2px 2px 0 rgba(0,0,0,0.1), inset -2px -2px 0 rgba(255,255,255,0.3);
+}
+
+/* ---- XP Section ---- */
+.xp-section { margin-bottom: 18px; }
+.xp-header {
+  display: flex; justify-content: space-between;
+  font-family: 'Press Start 2P', cursive; font-size: 12px;
+  color: #5a3820; margin-bottom: 4px;
+}
+.xp-bar-wrap {
+  position: relative;
+  height: 24px; background: #d0c0a8;
+  overflow: hidden;
+  box-shadow: inset 2px 2px 0 rgba(0,0,0,0.15);
+}
+.xp-bar-fill {
+  height: 100%; width: 0%;
+  background: linear-gradient(90deg, #68b040 0%, #88d060 25%, #68b040 50%, #88d060 75%, #68b040 100%);
+  background-size: 30px 100%;
+  transition: width 0.3s;
+}
+.xp-float-zone {
+  position: absolute; bottom: 0; left: 0; right: 0; height: 100%;
+  pointer-events: none; overflow: visible;
+}
+.xp-float {
+  position: absolute;
+  font-family: 'Press Start 2P', cursive; font-size: 12px;
+  color: #f0b028;
+  animation: floatUp 1.5s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes floatUp {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-35px); }
+}
+
+/* ---- Toast ---- */
+.toast {
+  position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+  background: #4a3018; color: #f8d080;
+  padding: 14px 28px;
+  font-family: 'Press Start 2P', cursive; font-size: 15px;
+  z-index: 99; opacity: 0; transition: opacity 0.3s;
+  box-shadow: 0 5px 0 #1a0800;
+  pointer-events: none;
+}
+.toast.show { opacity: 1; }
+
+/* ---- Responsive ---- */
+@media (max-width: 420px) {
+  .timer-ring { width: 190px; height: 190px; }
+  .timer-ring svg { width: 190px; height: 190px; }
+  .time-num { font-size: 38px; }
+  .btn { font-size: 12px; padding: 12px 18px; }
+  h1 { font-size: 20px; }
+  .mode-btn { font-size: 10px; }
+}
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="app">
+  <h1>🍅 番茄钟</h1>
+
+  <!-- Timer -->
+  <div class="timer-ring">
+    <svg width="240" height="240" viewBox="0 0 240 240">
+      <circle class="ring-bg" cx="120" cy="120" r="110"/>
+      <circle class="ring-fg" id="ring" cx="120" cy="120" r="110"
+        stroke-dasharray="691.15" stroke-dashoffset="0"/>
+    </svg>
+    <div class="time-display">
+      <div class="time-num" id="timeDisplay">25:00</div>
+      <div class="time-label" id="modeLabel">工作时间</div>
+    </div>
+  </div>
+
+  <!-- Session dots -->
+  <div class="session-bar" id="dots"></div>
+
+  <!-- XP & Level -->
+  <div class="xp-section">
+    <div class="xp-header">
+      <span class="xp-label">Lv.<span id="levelDisplay">1</span></span>
+      <span class="xp-label"><span id="xpCurrent">0</span>/<span id="xpNeeded">1000</span> XP</span>
+    </div>
+    <div class="xp-bar-wrap">
+      <div class="xp-bar-fill" id="xpBar"></div>
+      <div class="xp-float-zone" id="xpFloatZone"></div>
+    </div>
+  </div>
+
+  <!-- Mode -->
+  <div class="mode-row">
+    <button class="mode-btn work on" data-mode="work">🍅 工作</button>
+    <button class="mode-btn brk" data-mode="break">☕ 休息</button>
+  </div>
+
+  <!-- Controls -->
+  <div class="ctrl-row">
+    <button class="btn btn-go" id="btnGo" onclick="toggle()">▶ 开始</button>
+    <button class="btn btn-reset" onclick="reset()">↺ 重置</button>
+  </div>
+
+  <!-- Settings: scroll wheel -->
+  <div class="settings">
+    <div class="time-set">
+      <span>🍅 工作</span>
+      <div class="scroll-picker" id="workPicker">
+        <div class="scroll-arrow" onclick="adjWork(1)">▲</div>
+        <div class="scroll-val" id="workVal">25</div>
+        <div class="scroll-arrow" onclick="adjWork(-1)">▼</div>
+      </div>
+      <span>分</span>
+    </div>
+    <div class="time-set">
+      <span>☕ 休息</span>
+      <div class="scroll-picker" id="breakPicker">
+        <div class="scroll-arrow" onclick="adjBreak(1)">▲</div>
+        <div class="scroll-val" id="breakVal">5</div>
+        <div class="scroll-arrow" onclick="adjBreak(-1)">▼</div>
+      </div>
+      <span>分</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const CFG_KEY = 'pomo_cfg';
+const STATE_KEY = 'pomo_state';
+const XP_KEY = 'pomo_xp';
+
+// Config (persisted)
+let cfg = { workMin: 25, breakMin: 5 };
+// XP & Level (persisted)
+let xpState = { xp: 0, level: 1 };
+// Runtime state
+let state = {
+  mode: 'work',      // 'work' | 'break'
+  running: false,
+  remaining: 25*60,  // seconds
+  sessions: 0,       // completed work sessions today
+  today: '',
+  ticker: null,
+  floatTimer: null,  // floating +1 interval
+};
+
+// ============================================================
+// XP / LEVEL FORMULAS
+// ============================================================
+// Level N→N+1 requires: 1000 + (N-1)*200 XP
+// N=1: 1000, N=2: 1200, N=3: 1400, ...
+function xpForLevel(lv) { return 1000 + (lv - 1) * 200; }
+function totalXpForLevel(lv) {
+  // Sum of xpForLevel(1) to xpForLevel(lv-1)
+  let t = 0;
+  for (let i=1; i<lv; i++) t += xpForLevel(i);
+  return t;
+}
+
+// ============================================================
+// PERSISTENCE
+// ============================================================
+function loadCfg() {
+  try {
+    const r = localStorage.getItem(CFG_KEY);
+    if (r) cfg = { ...cfg, ...JSON.parse(r) };
+  } catch(e) {}
+  document.getElementById('workVal').textContent = cfg.workMin;
+  document.getElementById('breakVal').textContent = cfg.breakMin;
+}
+
+function saveCfg() {
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  if (!state.running) {
+    state.remaining = cfg.workMin * 60;
+    state.mode = 'work';
+  }
+  updateDisplay();
+}
+
+function adjWork(d) {
+  cfg.workMin = Math.max(1, Math.min(120, cfg.workMin + d));
+  document.getElementById('workVal').textContent = cfg.workMin;
+  saveCfg();
+}
+function adjBreak(d) {
+  cfg.breakMin = Math.max(1, Math.min(60, cfg.breakMin + d));
+  document.getElementById('breakVal').textContent = cfg.breakMin;
+  saveCfg();
+}
+
+// Mouse wheel on pickers
+document.getElementById('workPicker').addEventListener('wheel', e => {
+  e.preventDefault(); adjWork(e.deltaY > 0 ? -1 : 1);
+});
+document.getElementById('breakPicker').addEventListener('wheel', e => {
+  e.preventDefault(); adjBreak(e.deltaY > 0 ? -1 : 1);
+});
+
+function loadXp() {
+  try {
+    const r = localStorage.getItem(XP_KEY);
+    if (r) xpState = { ...xpState, ...JSON.parse(r) };
+  } catch(e) {}
+}
+function saveXp() { localStorage.setItem(XP_KEY, JSON.stringify(xpState)); }
+
+function updateXpUI() {
+  const needed = xpForLevel(xpState.level);
+  // XP progress within current level
+  const baseXp = totalXpForLevel(xpState.level);
+  const currentLvlXp = Math.max(0, xpState.xp - baseXp);
+  const pct = Math.min(100, (currentLvlXp / needed) * 100);
+
+  document.getElementById('levelDisplay').textContent = xpState.level;
+  document.getElementById('xpCurrent').textContent = currentLvlXp;
+  document.getElementById('xpNeeded').textContent = needed;
+  document.getElementById('xpBar').style.width = pct + '%';
+}
+
+function addXp(amount) {
+  xpState.xp += amount;
+  // Check level up
+  while (true) {
+    const base = totalXpForLevel(xpState.level);
+    const needed = xpForLevel(xpState.level);
+    if (xpState.xp - base >= needed) {
+      xpState.level++;
+      toast(`🎉 升级！Lv.${xpState.level}！`);
+    } else break;
+  }
+  saveXp();
+  updateXpUI();
+}
+
+function spawnFloat() {
+  const zone = document.getElementById('xpFloatZone');
+  if (!zone) return;
+  const el = document.createElement('span');
+  el.className = 'xp-float';
+  el.textContent = '+1';
+  el.style.left = (10 + Math.random() * 70) + '%';
+  el.style.bottom = '2px';
+  zone.appendChild(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
+function loadState() {
+  try {
+    const r = localStorage.getItem(STATE_KEY);
+    if (r) {
+      const s = JSON.parse(r);
+      const td = new Date().toISOString().split('T')[0];
+      // Reset sessions if new day
+      if (s.today !== td) { s.sessions = 0; s.today = td; }
+      // Don't restore running state (always start paused on reload)
+      s.running = false;
+      if (s.ticker) { clearInterval(s.ticker); s.ticker = null; }
+      state = { ...state, ...s };
+    }
+  } catch(e) {}
+}
+
+function saveState() {
+  const s = { ...state };
+  s.ticker = null; // don't serialize interval ID
+  localStorage.setItem(STATE_KEY, JSON.stringify(s));
+}
+
+// ============================================================
+// TIMER LOGIC
+// ============================================================
+function toggle() {
+  if (state.running) { pause(); } else { start(); }
+}
+
+function start() {
+  state.running = true;
+  state.today = new Date().toISOString().split('T')[0];
+  state.ticker = setInterval(tick, 1000);
+  if (state.mode === 'work') {
+    state.floatTimer = setInterval(spawnFloat, 1000);
+  }
+  updateUI();
+  saveState();
+}
+
+function pause() {
+  state.running = false;
+  if (state.ticker) { clearInterval(state.ticker); state.ticker = null; }
+  if (state.floatTimer) { clearInterval(state.floatTimer); state.floatTimer = null; }
+  updateUI();
+  saveState();
+}
+
+function reset() {
+  state.running = false;
+  if (state.ticker) { clearInterval(state.ticker); state.ticker = null; }
+  if (state.floatTimer) { clearInterval(state.floatTimer); state.floatTimer = null; }
+  state.mode = 'work';
+  state.remaining = cfg.workMin * 60;
+  // Clear floating +1 elements
+  const zone = document.getElementById('xpFloatZone');
+  if (zone) zone.innerHTML = '';
+  updateUI();
+  updateDisplay();
+  saveState();
+}
+
+function tick() {
+  if (state.remaining <= 0) {
+    // Timer done!
+    if (state.floatTimer) { clearInterval(state.floatTimer); state.floatTimer = null; }
+    if (state.mode === 'work') {
+      state.sessions++;
+      toast('🎉 工作完成！休息一下~');
+      switchMode('break');
+    } else {
+      toast('☕ 休息结束，继续加油！');
+      switchMode('work');
+    }
+    saveState();
+    return;
+  }
+  state.remaining--;
+  // XP gain during work focus
+  if (state.mode === 'work') {
+    addXp(1);
+  }
+  updateDisplay();
+  // Save every 10s + on last 5 seconds every tick
+  if (state.remaining % 10 === 0 || state.remaining <= 5) saveState();
+}
+
+function switchMode(mode) {
+  state.mode = mode;
+  state.remaining = (mode === 'work' ? cfg.workMin : cfg.breakMin) * 60;
+  if (state.floatTimer) { clearInterval(state.floatTimer); state.floatTimer = null; }
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('on'));
+  document.querySelector(`.mode-btn.${mode==='work'?'work':'brk'}`).classList.add('on');
+  updateUI();
+  updateDisplay();
+}
+
+function setMode(mode) {
+  if (state.running) pause();
+  switchMode(mode);
+  saveState();
+}
+
+// ============================================================
+// DISPLAY
+// ============================================================
+function updateDisplay() {
+  const mins = Math.floor(state.remaining / 60);
+  const secs = state.remaining % 60;
+  document.getElementById('timeDisplay').textContent =
+    String(mins).padStart(2,'0') + ':' + String(secs).padStart(2,'0');
+
+  // Ring progress
+  const total = (state.mode === 'work' ? cfg.workMin : cfg.breakMin) * 60;
+  const progress = 1 - (state.remaining / total);
+  const circumference = 2 * Math.PI * 110; // r=110
+  const offset = circumference * (1 - progress);
+  const ring = document.getElementById('ring');
+  ring.style.strokeDashoffset = offset;
+  ring.classList.toggle('break', state.mode === 'break');
+
+  // Label
+  document.getElementById('modeLabel').textContent =
+    state.mode === 'work' ? '工作时间' : '休息时间';
+
+  // Dots
+  const dots = document.getElementById('dots');
+  dots.innerHTML = '';
+  for (let i=0; i<8; i++) {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i < state.sessions ? ' done' : '');
+    dots.appendChild(d);
+  }
+}
+
+function updateUI() {
+  const btn = document.getElementById('btnGo');
+  const ring = document.getElementById('ring');
+
+  if (state.running) {
+    btn.textContent = '⏸ 暂停';
+    btn.classList.add('paused');
+    ring.style.stroke = state.mode === 'break' ? 'var(--green)' : 'var(--red)';
+  } else {
+    btn.textContent = '▶ 开始';
+    btn.classList.remove('paused');
+  }
+}
+
+// ============================================================
+// TOAST
+// ============================================================
+let tt;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(tt);
+  tt = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ============================================================
+// INIT
+// ============================================================
+loadCfg();
+loadState();
+loadXp();
+updateXpUI();
+
+if (!state.remaining || state.remaining <= 0) {
+  state.remaining = cfg.workMin * 60;
+}
+if (!state.today || state.today !== new Date().toISOString().split('T')[0]) {
+  state.sessions = 0;
+  state.today = new Date().toISOString().split('T')[0];
+}
+
+// Mode buttons
+document.querySelectorAll('.mode-btn').forEach(b => {
+  b.addEventListener('click', () => setMode(b.dataset.mode));
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  if (e.code === 'KeyR') reset();
+});
+
+// Save before closing page
+window.addEventListener('beforeunload', () => {
+  state.running = false;
+  if (state.ticker) clearInterval(state.ticker);
+  if (state.floatTimer) clearInterval(state.floatTimer);
+  state.ticker = null; state.floatTimer = null;
+  saveState(); saveXp(); saveCfg();
+});
+
+updateDisplay();
+updateUI();
+
+// Restore mode button state
+document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('on'));
+document.querySelector(`.mode-btn.${state.mode==='work'?'work':'brk'}`).classList.add('on');
+
+console.log('🍅 番茄钟就绪！');
+console.log(`空格=开始/暂停 | R=重置 | 工作=${cfg.workMin}分 | 休息=${cfg.breakMin}分`);
+</script>
+</body>
+</html>
